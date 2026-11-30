@@ -57,6 +57,10 @@ export async function runAttackChecks(config) {
 
   const response = await fetch(new URL('/api/notes', app), {
     method: 'GET',
+    alephEvidence: {
+      caseId: 'anonymous_note_read',
+      requestKey: 'notes',
+    },
     headers: { Accept: 'application/json' },
     redirect: 'error',
   });
@@ -117,6 +121,10 @@ export async function runAttackChecks(config) {
 
     const originalResponse = await fetch(originalUrl, {
       method: 'GET',
+      alephEvidence: {
+        caseId: 'anonymous_original_api_read',
+        requestKey: 'original',
+      },
       headers: {
         Accept: 'application/json',
         apikey: publishableKey,
