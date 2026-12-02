@@ -290,7 +290,7 @@ export function createStudentView() {
 
       function kindLabel(kind) {
         if (kind === 'access') return '접속 기록';
-        if (kind === 'xdr') return 'XDR 사건';
+        if (kind === 'xdr') return 'XDR 경보';
         return `확인 불가(${String(kind)})`;
       }
 
