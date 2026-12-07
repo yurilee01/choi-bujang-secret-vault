@@ -66,11 +66,7 @@ export function createStudentView() {
       const meData = me?.status === 'ok' ? me.data : null;
       const userLabel = meData?.user?.label || null;
 
-      resourceMessage(
-        me,
-        '로그인 사용자',
-        userLabel
-      );
+      resourceMessage(me, '로그인 사용자', userLabel);
 
       let currentDevice = null;
 
@@ -88,11 +84,7 @@ export function createStudentView() {
         ? `${currentDevice.label || currentDevice.id || '확인 불가'} · ${statusLabel(currentDevice.status, 'device')}`
         : null;
 
-      resourceMessage(
-        devices,
-        '현재 기기',
-        deviceValue
-      );
+      resourceMessage(devices, '현재 기기', deviceValue);
 
       let currentSession = null;
 
@@ -110,11 +102,7 @@ export function createStudentView() {
         ? `${currentSession.id || '현재 세션'} · ${statusLabel(currentSession.status, 'session')}`
         : null;
 
-      resourceMessage(
-        sessions,
-        '로그인 세션',
-        sessionValue
-      );
+      resourceMessage(sessions, '로그인 세션', sessionValue);
 
       return root;
     },
@@ -274,8 +262,6 @@ export function createStudentView() {
         return root;
       }
 
-      // 전달받은 배열을 복사한 뒤 최신순으로 정렬한다.
-      // 원본 data 배열은 변경하지 않는다.
       const events = [...data].sort((a, b) => {
         const timeA = Date.parse(a.at);
         const timeB = Date.parse(b.at);
@@ -325,9 +311,7 @@ export function createStudentView() {
 
         const parsed = new Date(value);
 
-        if (Number.isNaN(parsed.getTime())) {
-          return value;
-        }
+        if (Number.isNaN(parsed.getTime())) return value;
 
         return parsed.toLocaleString('ko-KR');
       }
@@ -347,7 +331,6 @@ export function createStudentView() {
         }
 
         wrapper.appendChild(select);
-
         return { wrapper, select };
       }
 
@@ -487,11 +470,7 @@ export function createStudentView() {
           '기록 종류',
           `${kindLabel(event.kind)} (${event.kind})`
         );
-        addDetailLine(
-          detail,
-          '기록 시각',
-          formatTime(event.at)
-        );
+        addDetailLine(detail, '기록 시각', formatTime(event.at));
         addDetailLine(
           detail,
           '업무 앱 ID',
@@ -526,7 +505,6 @@ export function createStudentView() {
           `${String(device)} · ${deviceLabel(device)}`
         );
 
-        // 실제로 전달된 미지원 조치만 비활성 버튼으로 표시한다.
         const supportedActions = event.supportedActions;
 
         if (Array.isArray(supportedActions) && supportedActions.length > 0) {
@@ -602,7 +580,6 @@ export function createStudentView() {
           const item = document.createElement('li');
           item.setAttribute('data-student-event-id', event.id);
 
-          // 목록에 기록 ID를 실제 텍스트로 표시한다.
           const eventId = document.createElement('p');
           eventId.textContent = `기록 ID: ${event.id}`;
           item.appendChild(eventId);
@@ -904,12 +881,252 @@ export function createStudentView() {
       return '학생 구현 대기: 정확한 설치 버전·OSV 출처·조회 시각·부분 결과·조회 실패를 구분하세요.';
     },
 
-    renderAiConnection() {
-      return '학생 구현 대기: 모델 응답 점검과 실제 사건 설명을 구분하고 AI 오류·취소·수동 복구를 안내하세요.';
+    renderAiConnection({
+      status,
+      mode,
+      data,
+      error,
+      checkedAt,
+      explanationAccepted
+    } = {}) {
+      const root = document.createElement('section');
+      root.setAttribute('aria-label', 'AI 연결 상태');
+
+      const heading = document.createElement('h3');
+      heading.textContent = 'AI 연결 상태';
+      root.appendChild(heading);
+
+      function addLine(label, value) {
+        const line = document.createElement('p');
+        const strong = document.createElement('strong');
+        strong.textContent = `${label}: `;
+        line.appendChild(strong);
+        line.appendChild(document.createTextNode(String(value)));
+        root.appendChild(line);
+      }
+
+      if (status === 'idle') {
+        addLine('상태', 'AI 연결 점검 전');
+        addLine(
+          '안내',
+          'AI 계정 연결과 앱 이용 권한을 확인한 뒤 위쪽 점검 버튼을 직접 눌러 주세요.'
+        );
+        return root;
+      }
+
+      if (status === 'loading') {
+        addLine('상태', 'AI 연결 점검 중');
+        addLine(
+          '안내',
+          '현재 로그인으로 AI 모델 응답을 확인하고 있습니다. 자동으로 다시 요청하지 않습니다.'
+        );
+        return root;
+      }
+
+      if (status === 'error') {
+        const code = typeof error?.code === 'string'
+          ? error.code
+          : 'AI_REQUEST_UNVERIFIED';
+
+        const message = typeof error?.message === 'string'
+          ? error.message
+          : 'AI 연결 상태를 확인할 수 없습니다.';
+
+        addLine('상태', 'AI 연결 점검 실패');
+        addLine('오류 코드', code);
+        addLine('오류 내용', message);
+
+        let guidance =
+          '계정 연결과 이용 권한을 확인하세요. 필요하면 위쪽 점검 버튼을 직접 눌러 다시 확인하세요.';
+
+        if (
+          code === 'ON_AI_PROVISIONING_PENDING' ||
+          code === 'ON_AI_AUTHORIZATION_CHANGED'
+        ) {
+          guidance =
+            '학생 앱 이용 권한 발급 또는 연결을 준비 중일 수 있습니다. 담당자에게 계정 연결과 앱 이용 권한을 확인해 달라고 요청하세요.';
+        } else if (
+          code === 'WB_CLCO_AUTH_REQUIRED' ||
+          code === 'WB_CLCO_ACCESS_BLOCKED'
+        ) {
+          guidance =
+            '계정 인증 또는 앱 이용 권한을 확인하세요. 필요한 경우 담당자에게 확인을 요청하세요.';
+        } else if (
+          code === 'WB_CLCO_COHORT_BUDGET_EXHAUSTED' ||
+          code === 'WB_CLCO_LIMIT_REACHED'
+        ) {
+          guidance =
+            '교육 과정의 AI 사용량 또는 이용 한도에 도달했습니다. 담당자에게 확인을 요청하세요.';
+        } else if (code === 'WB_CLCO_SESSION_CLOSED') {
+          guidance = '현재 AI 이용 시간이 아닙니다. 정해진 이용 시간을 확인하세요.';
+        } else if (
+          code === 'WB_CLCO_RATE_LIMITED' ||
+          code === 'WB_CLCO_TIMEOUT' ||
+          code === 'REQUEST_TIMEOUT' ||
+          code === 'ENGINE_TIMEOUT' ||
+          code === 'TIMEOUT' ||
+          code === 'WB_CLCO_NETWORK_ERROR' ||
+          code === 'WB_CLCO_SERVER_UNAVAILABLE'
+        ) {
+          guidance =
+            '일시적인 제한 또는 통신 문제일 수 있습니다. 잠시 기다린 뒤 직접 다시 점검하세요.';
+        } else if (
+          code === 'WB_CLCO_CANCELLED' ||
+          code === 'CANCELLED' ||
+          code === 'REQUEST_CANCELLED'
+        ) {
+          guidance =
+            '점검이 취소되었습니다. 이전 결과는 현재 연결 상태를 나타내지 않습니다. 필요하면 직접 다시 점검하세요.';
+        } else if (
+          code === 'MODEL_NOT_CONFIGURED' ||
+          code === 'ON_AI_MODEL_LIST_EMPTY'
+        ) {
+          guidance =
+            '사용 가능한 AI 모델이 설정되지 않았습니다. 담당자에게 허용된 모델 설정을 확인해 달라고 요청하세요.';
+        }
+
+        addLine('다음 안내', guidance);
+        addLine('재시도', '자동 재시도하지 않습니다. 위쪽 버튼을 직접 눌러 주세요.');
+        return root;
+      }
+
+      if (status !== 'ok' || !data || typeof data !== 'object') {
+        addLine('상태', '확인 불가(unknown)');
+        addLine('안내', '검증된 AI 연결 점검 결과가 없습니다.');
+        return root;
+      }
+
+      if (data.transportChecked !== true) {
+        addLine('상태', '확인 불가(unknown)');
+        addLine('안내', '전송 점검이 확인되지 않았습니다.');
+        return root;
+      }
+
+      if (
+        data.audienceAuthorization !== 'test' &&
+        data.audienceAuthorization !== 'verified'
+      ) {
+        addLine('상태', '확인 불가(unknown)');
+        addLine('안내', '앱 이용 권한 확인 결과를 검증할 수 없습니다.');
+        return root;
+      }
+
+      if (
+        !Number.isInteger(data.modelCount) ||
+        data.modelCount < 0 ||
+        data.modelCount > 10000
+      ) {
+        addLine('상태', '확인 불가(unknown)');
+        addLine('안내', '모델 응답 개수를 확인할 수 없습니다.');
+        return root;
+      }
+
+      addLine('상태', 'AI 연결 점검 성공');
+      addLine(
+        '점검 종류',
+        data.audienceAuthorization === 'test'
+          ? '시험 연결 점검(test)'
+          : '앱 권한 확인 후 점검(verified)'
+      );
+      addLine('모델 응답 수', data.modelCount);
+      addLine(
+        '확인 시각',
+        typeof checkedAt === 'string' && checkedAt
+          ? checkedAt
+          : '확인 시각 정보 없음'
+      );
+      addLine('실행 모드', typeof mode === 'string' ? mode : '확인 불가');
+      addLine('사건 설명', '아직 실행하지 않았습니다.');
+      addLine(
+        '안내',
+        '모델 응답 점검 성공은 실제 보안 사건 설명 실행을 의미하지 않습니다.'
+      );
+
+      if (explanationAccepted !== false) {
+        addLine('주의', '사건 설명 실행 여부를 확인할 수 없습니다.');
+      }
+
+      return root;
     },
 
-    renderExplanation() {
-      return '학생 구현 대기: 선택한 사건의 근거·규칙·현재 상태와 AI 설명을 연결하세요. 제안은 자동 실행하지 않습니다.';
+    renderExplanation({ event, explanation, checkedAt } = {}) {
+      const root = document.createElement('section');
+      root.setAttribute('aria-label', '보안 사건 AI 설명');
+
+      const heading = document.createElement('h3');
+      heading.textContent = '보안 사건 AI 설명';
+      root.appendChild(heading);
+
+      function addLine(label, value) {
+        const line = document.createElement('p');
+        const strong = document.createElement('strong');
+        strong.textContent = `${label}: `;
+        line.appendChild(strong);
+        line.appendChild(document.createTextNode(String(value)));
+        root.appendChild(line);
+      }
+
+      if (!explanation || typeof explanation !== 'object') {
+        addLine('상태', '확인 불가(unknown)');
+        addLine('안내', 'AI 설명 결과가 전달되지 않았습니다.');
+        return root;
+      }
+
+      if (explanation.status === 'loading') {
+        addLine('상태', 'AI 사건 설명을 요청하는 중입니다.');
+        return root;
+      }
+
+      if (explanation.status === 'error') {
+        const code = typeof explanation.error?.code === 'string'
+          ? explanation.error.code
+          : 'AI_REQUEST_UNVERIFIED';
+
+        const message = typeof explanation.error?.message === 'string'
+          ? explanation.error.message
+          : 'AI 설명 결과를 확인할 수 없습니다.';
+
+        addLine('상태', 'AI 사건 설명 실패');
+        addLine('오류 코드', code);
+        addLine('오류 내용', message);
+        addLine('기록 상태', '기존 보안 기록은 그대로 유지됩니다.');
+        return root;
+      }
+
+      if (
+        explanation.status !== 'ok' ||
+        !event ||
+        typeof event.id !== 'string' ||
+        !explanation.data ||
+        typeof explanation.data.summary !== 'string'
+      ) {
+        addLine('상태', '확인 불가(unknown)');
+        addLine('안내', '사건 ID 또는 설명 결과를 검증할 수 없습니다.');
+        addLine('기록 상태', '기존 보안 기록은 그대로 유지됩니다.');
+        return root;
+      }
+
+      root.setAttribute('data-student-explanation-event', event.id);
+
+      addLine('상태', 'AI 사건 설명 완료');
+      addLine('사건 ID', event.id);
+      addLine('AI 설명 요약', explanation.data.summary);
+      addLine(
+        '확인 시각',
+        typeof checkedAt === 'string' && checkedAt
+          ? checkedAt
+          : '확인 시각 정보 없음'
+      );
+      addLine(
+        '주의',
+        'AI 설명은 참고용입니다. 원본 사건 기록과 근거를 기준으로 판단하세요.'
+      );
+      addLine(
+        '조치',
+        'AI 설명은 보안 조치를 자동으로 실행하지 않습니다.'
+      );
+
+      return root;
     },
 
     renderAction() {
